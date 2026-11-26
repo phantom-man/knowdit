@@ -282,6 +282,195 @@ impl ValidateSemanticTool {
     }
 }
 
+// ---- 4b. validate_semantic_quality (certified Python validator bridge, G47/G50) ----
+// Every path and command is resolved from env or an explicit config struct; there is
+// deliberately no hardcoded model id, validator path, or per-agent branch.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ValidatorAnchorArg {
+    pub name: String,
+    pub contract: String,
+    pub path: String,
+}
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ValidateSemanticQualityArgs {
+    pub name: String,
+    pub definition: String,
+    pub description: String,
+    pub category: String,
+    pub functions: Vec<ValidatorAnchorArg>,
+    /// path -> source text; the validator resolves every anchor against this map.
+    pub source: BTreeMap<String, String>,
+}
+#[derive(Debug, Clone)]
+pub struct ValidatorToolConfig {
+    pub python: String,
+    pub validator_script: String,
+    /// Directory containing the certified semantic_validator.py (config-driven).
+    pub validator_module_dir: Option<String>,
+    pub config_path: Option<String>,
+    /// Config-driven judge adapter; None means honest degradation (no fabricated VERIFIED).
+    pub judge_command: Option<Vec<String>>,
+    pub judge_families: Option<Vec<String>>,
+}
+impl ValidatorToolConfig {
+    /// Env-driven resolution (G47/G50): no source default model or path beyond the
+    /// shipped tool location, which the caller supplies explicitly.
+    pub fn from_env() -> Self {
+        let str_var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+        let list_var = |k: &str| {
+            str_var(k).map(|v| {
+                v.split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+            })
+        };
+        Self {
+            python: str_var("KNOWDIT_VALIDATOR_PYTHON").unwrap_or_else(|| "python".into()),
+            validator_script: str_var("KNOWDIT_VALIDATOR_SCRIPT").unwrap_or_default(),
+            validator_module_dir: str_var("KNOWDIT_VALIDATOR_MODULE_DIR"),
+            config_path: str_var("KNOWDIT_VALIDATOR_CONFIG"),
+            judge_command: list_var("KNOWDIT_VALIDATOR_JUDGE_CMD"),
+            judge_families: list_var("KNOWDIT_VALIDATOR_JUDGE_FAMILIES"),
+        }
+    }
+    #[cfg(test)]
+    pub fn from_env_for_test() -> Self {
+        // Test-only explicit config; production resolves from env in from_env().
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        Self {
+            python: "python".into(),
+            validator_script: root
+                .join("tools/semantic_validator_bridge.py")
+                .to_string_lossy()
+                .into(),
+            // Test-only: the certified validator location comes from the env
+            // (production uses the same variable); no hardcoded per-agent branch.
+            validator_module_dir: std::env::var("KNOWDIT_VALIDATOR_MODULE_DIR").ok(),
+            config_path: None,
+            judge_command: None,
+            judge_families: None,
+        }
+    }
+}
+
+/// Run the certified validator via a configured subprocess. The emitting model is
+/// NEVER forwarded: the request contains only the item and its source map.
+pub async fn validate_semantic_quality_impl(
+    cfg: &ValidatorToolConfig,
+    args: ValidateSemanticQualityArgs,
+) -> serde_json::Value {
+    if cfg.validator_script.trim().is_empty() {
+        return serde_json::json!({
+            "verdict": "QUESTIONABLE",
+            "evidence": ["validator_not_configured"],
+            "note": "no validator script configured; set KNOWDIT_VALIDATOR_SCRIPT (verdict not fabricated)",
+        });
+    }
+    let anchors: Vec<serde_json::Value> = args
+        .functions
+        .iter()
+        .map(|f| {
+            serde_json::json!({
+                "name": f.name, "contract": f.contract, "contract_path": f.path,
+            })
+        })
+        .collect();
+    let item = serde_json::json!({
+        "name": args.name, "definition": args.definition,
+        "description": args.description, "category": args.category,
+        "functions": anchors,
+    });
+    let mut request = serde_json::json!({
+        "item": item,
+        "source": args.source,
+        "judge_command": cfg.judge_command,
+        "judge_families": cfg.judge_families,
+        "config_path": cfg.config_path,
+        "validator_module_dir": cfg.validator_module_dir,
+    });
+    let payload = request.to_string();
+    let script = cfg.validator_script.clone();
+    let python = cfg.python.clone();
+    let no_judge = cfg.judge_command.is_none();
+    let out = tokio::task::spawn_blocking(move || {
+        use std::io::Write;
+        let mut child = match std::process::Command::new(&python)
+            .arg(&script)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+        {
+            Ok(c) => c,
+            Err(e) => return serde_json::json!({
+                "verdict": "QUESTIONABLE", "evidence": ["validator_spawn_failed"],
+                "note": format!("validator subprocess could not start: {} (verdict not fabricated)", e),
+            }),
+        };
+        if let Some(stdin) = child.stdin.as_mut() {
+            let _ = stdin.write_all(payload.as_bytes());
+        }
+        let done = match child.wait_with_output() {
+            Ok(d) => d,
+            Err(e) => return serde_json::json!({
+                "verdict": "QUESTIONABLE", "evidence": ["validator_io_failed"],
+                "note": format!("validator subprocess I/O failed: {} (verdict not fabricated)", e),
+            }),
+        };
+        if !done.status.success() {
+            return serde_json::json!({
+                "verdict": "QUESTIONABLE", "evidence": ["validator_exit_nonzero"],
+                "note": format!("validator exited {}: {} (verdict not fabricated)",
+                    done.status, String::from_utf8_lossy(&done.stderr).trim()),
+            });
+        }
+        match serde_json::from_slice::<serde_json::Value>(&done.stdout) {
+            Ok(mut v) => {
+                if let Some(obj) = v.as_object_mut() {
+                    if no_judge {
+                        obj.insert("note".into(), serde_json::json!(
+                            "no judge configured: verdict from deterministic checks only; not a model judgment"));
+                    }
+                }
+                v
+            }
+            Err(e) => serde_json::json!({
+                "verdict": "QUESTIONABLE", "evidence": ["validator_output_malformed"],
+                "note": format!("validator output was not JSON: {} (verdict not fabricated)", e),
+            }),
+        }
+    }).await;
+    match out {
+        Ok(v) => v,
+        Err(e) => serde_json::json!({
+            "verdict": "QUESTIONABLE", "evidence": ["validator_task_failed"],
+            "note": format!("validator task failed: {} (verdict not fabricated)", e),
+        }),
+    }
+}
+
+#[derive(Debug, Clone)]
+#[tool(arguments = ValidateSemanticQualityArgs, invoke = invoke, name = "validate_semantic_quality",
+    description = "Certified semantic quality validator (blind, claim-decomposed, config-driven). Pass the item and a path->source-text map. Without a configured judge it degrades honestly to QUESTIONABLE/insufficient_judges - it never fabricates VERIFIED.")]
+pub struct ValidateSemanticQualityTool {
+    pub config: ValidatorToolConfig,
+}
+impl ValidateSemanticQualityTool {
+    async fn invoke(
+        &self,
+        args: ValidateSemanticQualityArgs,
+    ) -> std::result::Result<String, LLMYError> {
+        Ok(validate_semantic_quality_impl(&self.config, args)
+            .await
+            .to_string())
+    }
+}
+
 // ---- 5. get_storage_dependencies ----
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct StorageDepArgs {
@@ -422,6 +611,118 @@ mod tests {
         assert!(
             find_function(&cg, "src/MyToken.sol", "onlyHere").is_err(),
             "src/MyToken.sol must not match stored Token.sol without a slash boundary"
+        );
+    }
+
+    // RED-first: the certified validator must be reachable as an agent tool.
+    #[test]
+    fn semantic_quality_tool_is_config_driven_and_honest_without_a_judge() {
+        // No judge configured: MUST NOT fabricate VERIFIED; the tool returns the
+        // validator's real verdict with an explicit note. All paths/commands come
+        // from env or an explicit config struct - no hardcoded model or per-agent branch.
+        let cfg = ValidatorToolConfig::from_env_for_test();
+        assert!(
+            cfg.validator_script
+                .ends_with("semantic_validator_bridge.py")
+        );
+        assert!(
+            cfg.judge_command.is_none(),
+            "no judge configured in this env"
+        );
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let out = rt.block_on(validate_semantic_quality_impl(
+            &cfg,
+            ValidateSemanticQualityArgs {
+                name: "deposit".into(),
+                definition: "deposit increases balance".into(),
+                description: "deposit increases balance.".into(),
+                category: "Lending".into(),
+                functions: vec![ValidatorAnchorArg {
+                    name: "deposit".into(),
+                    contract: "Token".into(),
+                    path: "Token.sol".into(),
+                }],
+                source: std::collections::BTreeMap::from([(
+                    "Token.sol".to_string(),
+                    "contract Token { function deposit() public { balance += 1; } }".to_string(),
+                )]),
+            },
+        ));
+        assert_ne!(
+            out["verdict"], "VERIFIED",
+            "no judge must never yield VERIFIED"
+        );
+        assert!(out["evidence"].to_string().contains("insufficient_judges"));
+        assert!(out["note"].to_string().contains("no judge configured"));
+    }
+
+    // The tool registers under the expected agent-visible name (ToolBox contract).
+    #[test]
+    fn semantic_quality_tool_registers_by_name() {
+        let mut tools = llmy::agent::tool::ToolBox::new();
+        tools.add_tool(ValidateSemanticQualityTool {
+            config: ValidatorToolConfig::from_env_for_test(),
+        });
+        assert!(tools.has_tool(&"validate_semantic_quality".to_string()));
+        assert!(
+            tools
+                .render_tools(false)
+                .contains(&"validate_semantic_quality".to_string())
+        );
+    }
+
+    // Deterministic injected-judge call: one validation run through the configured
+    // judge adapter. The fake judge echoes a bound quote from the source excerpt, so
+    // the ledger is real and no model is involved.
+    #[test]
+    fn semantic_quality_tool_uses_configured_judge_adapter() {
+        let mut cfg = ValidatorToolConfig::from_env_for_test();
+        let fake_judge = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("tools/fake_semantic_judge.py");
+        cfg.judge_command = Some(vec!["python".into(), fake_judge.to_string_lossy().into()]);
+        cfg.judge_families = Some(vec![
+            "family-a".into(),
+            "family-b".into(),
+            "family-c".into(),
+        ]);
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let out = rt.block_on(validate_semantic_quality_impl(
+            &cfg,
+            ValidateSemanticQualityArgs {
+                name: "deposit".into(),
+                definition: "deposit increases balance".into(),
+                description: "deposit increases balance.".into(),
+                category: "Lending".into(),
+                functions: vec![ValidatorAnchorArg {
+                    name: "deposit".into(),
+                    contract: "Token".into(),
+                    path: "Token.sol".into(),
+                }],
+                source: std::collections::BTreeMap::from([(
+                    "Token.sol".to_string(),
+                    "contract Token { function deposit() public { balance += 1; } }".to_string(),
+                )]),
+            },
+        ));
+        assert!(out["judge_evidence"]["judges_supplied"].as_u64() == Some(1));
+        assert!(
+            out.to_string().contains("ENTAILED"),
+            "fake judge must actually be called: {:?}",
+            out
+        );
+        assert!(
+            out["note"].is_null(),
+            "a configured judge must get a real verdict, no degradation note"
         );
     }
 

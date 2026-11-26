@@ -27,7 +27,7 @@
 
 use crate::extract_tools::{
     CheckH1LoopsTool, InspectSymbolTool, LookupKgTool, StorageDepTool, TraceCallGraphTool,
-    ValidateSemanticTool,
+    ValidateSemanticQualityTool, ValidateSemanticTool, ValidatorToolConfig,
 };
 use knowdit_cg_static::hyperbolic;
 use knowdit_cg_static::shard_pack;
@@ -319,6 +319,11 @@ impl SemanticChunkExtractor {
         });
         tools.add_tool(LookupKgTool {
             existing: self.existing_nodes.clone(),
+        });
+        // The certified validator is available to every semantic agent; its
+        // interpreter/script/judge are resolved once from config (G47/G50).
+        tools.add_tool(ValidateSemanticQualityTool {
+            config: ValidatorToolConfig::from_env(),
         });
 
         let runner = AgentChunkRunner {
