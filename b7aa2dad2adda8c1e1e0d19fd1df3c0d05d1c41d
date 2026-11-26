@@ -1,0 +1,37 @@
+{
+ "type": "CLEAR",
+ "commit": "b7aa2dad2adda8c1e1e0d19fd1df3c0d05d1c41d",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=5cfe53fc0bc3",
+ "when": "20261126-135312",
+ "files": {
+  "crates/knowdit-kg/src/lib.rs": {
+   "sha": "8dc1875cae1cf04eca3b8861fba216a302590351738fe62399e4dba0023c2375",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-135253",
+   "artifact": ".adversary/reviews/gate_20261126-135253.md"
+  },
+  "crates/knowdit-kg/src/shard_pool.rs": {
+   "sha": "29ef58c4d362ca87263008145a7ad8044b379a41a88a12134343192155d33665",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-135253",
+   "artifact": ".adversary/reviews/gate_20261126-135253.md"
+  }
+ },
+ "artifacts": {
+  ".adversary/reviews/gate_20261126-135253.md": "model: @preset/gate-gemini-25-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 4367, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=5cfe53fc0bc3 | files: ['crates/knowdit-kg/src/lib.rs', 'crates/knowdit-kg/src/shard_pool.rs'] | prompt: gate/adversary-review/gemini-25-flash@1 (langfuse) | caller: unknown\r\n\r\nThe change introduces a new module `shard_pool` and exposes it via `lib.rs`. The `shard_pool.rs` file contains the `run_shard_pool` function, which implements a bounded work-stealing pool for processing shards concurrently.\r\n\r\nThe `run_shard_pool` function correctly handles the `total == 0` case, calculates the number of workers, and uses `Arc<Mutex>` and `AtomicU32` for shared state management. Workers claim shards using `claim_next`, process them, and store results or errors. Worker panics are caught, and per-shard errors are collected and reported without aborting the entire run.\r\n\r\nThe final result collection loop iterates through the `slots` vector. If `errors` is empty (meaning all `process` calls returned `Ok`), then every slot in `slots` is expected to contain `Some(v)`. The code includes a defensive check for `None` in `slot.take()`, returning an error message: `\"shard extraction left shard(s) [{idx}] unclaimed after all workers exited\"`. Given that all workers are awaited and no panics occurred (which would have returned earlier), and assuming `claim_next` ensures all `total` shards are claimed, this `None` branch should theoretically be unreachable. However, this is a defensive check for an invariant violation and does not introduce a defect itself. The error message, if reached, would be slightly misleading (implying unclaimed rather than an empty slot despite being processed), but the code path should not be hit under normal operation.\r\n\r\nThe provided tests cover concurrency, shared state visibility, checkpoint resume logic, and per-shard error isolation, demonstrating the intended behavior. No defects were found that are introduced or enabled by this change.\r\n\r\nVERDICT: CLEAR"
+ },
+ "artifacts_sha256": {
+  ".adversary/reviews/gate_20261126-135253.md": {
+   "embedded": "17f692a5be62c751bd72980cf718fef3cfd4be2ce68040f975d94fa8a487d953",
+   "disk": "17f692a5be62c751bd72980cf718fef3cfd4be2ce68040f975d94fa8a487d953"
+  }
+ },
+ "mac_key_created": "2026-10-31T02:35:15",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "imPnhEhATZKEySCpX/RaWQfv7nN7BJPX4PeI/oBdu1wZE2rpH68iXQSUXVx6q2b3fwn7s8DZ5YanmcrWKZjdCQ==",
+ "mac": "f3d185250101eb9815b539a9ea49f8ca84ee0e0dc73b6d83c4a087ae0168699b"
+}
