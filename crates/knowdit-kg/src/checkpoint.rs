@@ -18,6 +18,9 @@ pub mod stage {
 }
 
 /// Per-project checkpoint sink. Manages one journal file per stage.
+/// Clone is a cheap {PathBuf, String} copy so the parallel shard pool can own
+/// one per worker and keep per-shard checkpoint durability.
+#[derive(Clone)]
 pub struct CheckpointSink {
     dir: PathBuf,
     project_key: String,

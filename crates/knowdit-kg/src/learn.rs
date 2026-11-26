@@ -732,76 +732,147 @@ impl ProjectData {
                 .map(|b| b.existing_nodes.clone())
                 .unwrap_or_default(),
         ));
-        let mut all = Vec::new();
-        for entry in manifest {
-            let idx = entry["index"].as_u64().unwrap_or(0) as u32;
-            let file = entry["file"].as_str().unwrap_or("");
-            let content = std::fs::read_to_string(shard_dir.join(file))?;
-            let ids: Vec<i32> = entry["function_ids"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|v| v.as_i64().map(|x| x as i32))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let gating = call_graph_gating(call_graph, Some(&ids));
-            let hash = resume_signature_hash(&content, &user_suffix, &gating);
-            if let Some((stored_hash, payload)) = checkpointed.get(&idx) {
-                if *stored_hash == hash {
-                    if let Ok(stored) = serde_json::from_slice::<Vec<ExtractedSemantic>>(payload) {
-                        tracing::info!(
-                            "Shard {} resumed from checkpoint ({} semantic(s))",
-                            idx,
-                            stored.len()
-                        );
-                        {
-                            let mut g = shared_existing.lock().unwrap();
-                            for s in &stored {
-                                for fn_ in &s.functions {
-                                    g.push((fn_.contract.clone(), s.name.clone()));
+        let entries: Vec<(u32, String, Vec<i32>)> = manifest
+            .iter()
+            .map(|entry| {
+                (
+                    entry["index"].as_u64().unwrap_or(0) as u32,
+                    entry["file"].as_str().unwrap_or("").to_string(),
+                    entry["function_ids"]
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|v| v.as_i64().map(|x| x as i32))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                )
+            })
+            .collect();
+        let entries = std::sync::Arc::new(entries);
+        let shard_dir = shard_dir.to_path_buf();
+        let system_prompt = system_prompt.to_string();
+        let user_suffix = user_suffix.clone();
+        let agent_options = agent_options.clone();
+        let llm = llm.clone();
+        let call_graph: Option<std::sync::Arc<CallGraph>> =
+            call_graph.map(|c| std::sync::Arc::new(c.clone()));
+        let storage_deps: std::sync::Arc<std::collections::BTreeMap<String, Vec<String>>> =
+            std::sync::Arc::new(backings.map(|b| b.storage_deps.clone()).unwrap_or_default());
+        let checkpointed = std::sync::Arc::new(checkpointed);
+        // CheckpointSink is {PathBuf, String} and write_chunk takes &self, so it is
+        // shareable: writing INSIDE the closure keeps per-shard durability, so a
+        // partial failure still persists every shard that completed (the sequential
+        // loop's property). Deferring writes until after the pool would lose them.
+        let sink = sink.cloned().map(std::sync::Arc::new);
+        // G47/G50: concurrency resolves from config, never a hardcoded constant.
+        // KNOWDIT_EXTRACTION_POOL_CONFIG points at the seat-registry JSON whose
+        // `extraction_pool` block carries max_concurrent (owner default 8).
+        // Absent/unreadable config => legacy sequential default (1), so an
+        // unconfigured caller keeps today's behavior exactly.
+        let max_concurrent = crate::learn_pool::max_concurrent_from_env();
+        let processed = crate::shard_pool::run_shard_pool(
+            entries.len() as u32,
+            max_concurrent,
+            move |idx: u32| {
+                let (
+                    entries,
+                    shard_dir,
+                    agent_options,
+                    system_prompt,
+                    user_suffix,
+                    call_graph,
+                    storage_deps,
+                    checkpointed,
+                    shared_existing,
+                    llm,
+                    sink,
+                ) = (
+                    entries.clone(),
+                    shard_dir.clone(),
+                    agent_options.clone(),
+                    system_prompt.clone(),
+                    user_suffix.clone(),
+                    call_graph.clone(),
+                    storage_deps.clone(),
+                    checkpointed.clone(),
+                    shared_existing.clone(),
+                    llm.clone(),
+                    sink.clone(),
+                );
+                async move {
+                    let (shard_idx, file, ids) = entries[idx as usize].clone();
+                    let content = std::fs::read_to_string(shard_dir.join(file))?;
+                    let gating = call_graph_gating(call_graph.as_deref(), Some(&ids));
+                    let hash = resume_signature_hash(&content, &user_suffix, &gating);
+                    if let Some((stored_hash, payload)) = checkpointed.get(&shard_idx) {
+                        if *stored_hash == hash {
+                            if let Ok(stored) =
+                                serde_json::from_slice::<Vec<ExtractedSemantic>>(payload)
+                            {
+                                tracing::info!(
+                                    "Shard {} resumed from checkpoint ({} semantic(s))",
+                                    shard_idx,
+                                    stored.len()
+                                );
+                                {
+                                    let mut g = shared_existing.lock().unwrap();
+                                    for s in &stored {
+                                        for fn_ in &s.functions {
+                                            g.push((fn_.contract.clone(), s.name.clone()));
+                                        }
+                                    }
                                 }
+                                return Ok::<
+                                    (u32, String, Vec<ExtractedSemantic>, bool),
+                                    crate::error::KgError,
+                                >((
+                                    shard_idx, hash, stored, true,
+                                ));
                             }
                         }
-                        all.extend(stored);
-                        continue;
                     }
-                }
-            }
-            let mut user_prompt = format!("{}{}", content, user_suffix);
-            if let Some(cg) = call_graph {
-                user_prompt.push_str(&shard_pack::graph_features(cg, Some(&ids)));
-            }
-            let extractor = SemanticChunkExtractor {
-                llm: llm.clone(),
-                options: agent_options.scoped(&format!("shard-{}", idx)),
-                system_prompt: system_prompt.to_string(),
-                user_prompt,
-                label: format!("semantic-shard-{}", idx),
-                call_graph: call_graph.map(|c| std::sync::Arc::new(c.clone())),
-                storage_deps: std::sync::Arc::new(
-                    backings.map(|b| b.storage_deps.clone()).unwrap_or_default(),
-                ),
-                existing_nodes: shared_existing.clone(),
-            };
-            let sems = extractor.run().await?;
-            {
-                let mut g = shared_existing.lock().unwrap();
-                for s in &sems {
-                    for fn_ in &s.functions {
-                        g.push((fn_.contract.clone(), s.name.clone()));
+                    let mut user_prompt = format!("{}{}", content, user_suffix);
+                    if let Some(cg) = call_graph.as_deref() {
+                        user_prompt.push_str(&shard_pack::graph_features(cg, Some(&ids)));
                     }
+                    let extractor = SemanticChunkExtractor {
+                        llm: llm.clone(),
+                        options: agent_options.scoped(&format!("shard-{}", shard_idx)),
+                        system_prompt: system_prompt.clone(),
+                        user_prompt,
+                        label: format!("semantic-shard-{}", shard_idx),
+                        call_graph: call_graph.clone(),
+                        storage_deps: storage_deps.clone(),
+                        existing_nodes: shared_existing.clone(),
+                    };
+                    let sems = extractor.run().await?;
+                    {
+                        let mut g = shared_existing.lock().unwrap();
+                        for s in &sems {
+                            for fn_ in &s.functions {
+                                g.push((fn_.contract.clone(), s.name.clone()));
+                            }
+                        }
+                    }
+                    if let Some(s) = sink.as_deref() {
+                        s.write_chunk(
+                            crate::checkpoint::stage::SEMANTIC_EXTRACT,
+                            shard_idx,
+                            &hash,
+                            &serde_json::to_vec(&sems)?,
+                        )?;
+                    }
+                    Ok((shard_idx, hash, sems, false))
                 }
-            }
-
-            if let Some(s) = sink {
-                s.write_chunk(
-                    crate::checkpoint::stage::SEMANTIC_EXTRACT,
-                    idx,
-                    &hash,
-                    &serde_json::to_vec(&sems)?,
-                )?;
-            }
+            },
+        )
+        .await?;
+        // Checkpoints were already written per shard INSIDE the closure, so a
+        // partial failure keeps every completed shard (same durability as the
+        // sequential loop). Here we only assemble the ordered result.
+        let mut all = Vec::new();
+        for (_shard_idx, _hash, sems, _resumed) in processed {
             all.extend(sems);
         }
         Ok(all)

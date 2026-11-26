@@ -51,25 +51,36 @@ pub fn load_extraction_pool_config(path: &std::path::Path) -> Result<ExtractionP
     parse_registry(&std::fs::read_to_string(path)?)
 }
 
+/// Env var pointing at the seat-registry JSON that carries `extraction_pool`.
+pub const EXTRACTION_POOL_CONFIG_ENV: &str = "KNOWDIT_EXTRACTION_POOL_CONFIG";
+
+/// Resolve worker concurrency from config (G47/G50): env-pointed registry ->
+/// `extraction_pool.max_concurrent`; absent/unreadable => 1 (legacy sequential).
+/// Never a hardcoded constant at the call site.
+pub fn max_concurrent_from_env() -> usize {
+    max_concurrent_from_path(std::env::var(EXTRACTION_POOL_CONFIG_ENV).ok().as_deref())
+}
+
+/// Pure seam (no env mutation, so tests are race-free): a readable registry
+/// path yields its configured concurrency; None/unreadable => 1.
+pub fn max_concurrent_from_path(path: Option<&str>) -> usize {
+    path.and_then(|p| load_extraction_pool_config(std::path::Path::new(p)).ok())
+        .map(|c| c.max_concurrent)
+        .unwrap_or(1)
+}
+
 /// Work-stealing claim: atomically reserve the next shard index.
 /// Returns Some(i) iff the reserved index is below `total`, else None.
-pub fn claim_next(
-    counter: &std::sync::atomic::AtomicU32,
-    total: u32,
-) -> Option<u32> {
+pub fn claim_next(counter: &std::sync::atomic::AtomicU32, total: u32) -> Option<u32> {
     let i = counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    if i < total {
-        Some(i)
-    } else {
-        None
-    }
+    if i < total { Some(i) } else { None }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::AtomicU32;
     use std::sync::Arc;
+    use std::sync::atomic::AtomicU32;
 
     #[test]
     fn extraction_pool_config_parses_present_block() {
@@ -86,6 +97,36 @@ mod tests {
         assert!(cfg.seats.is_empty());
         assert_eq!(cfg.max_concurrent, 1);
         assert_eq!(cfg, ExtractionPoolConfig::default());
+    }
+
+    #[test]
+    fn max_concurrent_resolves_from_env_pointed_registry() {
+        // G47/G50: the call site must NOT hardcode concurrency. Owner default 8
+        // comes from config; an absent/unreadable path keeps legacy sequential.
+        let dir = std::env::temp_dir().join(format!("knowdit_pool_cfg_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("registry.json");
+        std::fs::write(
+            &p,
+            r#"{"extraction_pool":{"seats":["a"],"max_concurrent":8}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            max_concurrent_from_path(p.to_str()),
+            8,
+            "config max_concurrent must win"
+        );
+        assert_eq!(
+            max_concurrent_from_path(dir.join("missing.json").to_str()),
+            1,
+            "unreadable config => legacy sequential"
+        );
+        assert_eq!(
+            max_concurrent_from_path(None),
+            1,
+            "absent config => legacy sequential"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -111,6 +152,9 @@ mod tests {
         got.sort_unstable();
         let want: Vec<u32> = (0..total).collect();
         assert_eq!(got, want, "each index 0..20 must be claimed exactly once");
-        assert!(claim_next(&counter, total).is_none(), "exhausted counter must return None");
+        assert!(
+            claim_next(&counter, total).is_none(),
+            "exhausted counter must return None"
+        );
     }
 }
