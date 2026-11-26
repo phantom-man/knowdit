@@ -1,0 +1,44 @@
+{
+ "type": "CLEAR",
+ "commit": "f061bfffbbb02b4e7822978b238d0179589dd4c7",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=5cfe53fc0bc3",
+ "when": "20261126-142105",
+ "files": {
+  "crates/knowdit-kg/src/checkpoint.rs": {
+   "sha": "326cb6ff07e2089c46dc33243806cab024222fdf58a5875bfe273610889a4cb8",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-142100",
+   "artifact": ".adversary\\reviews\\gate_20261126-142100.md"
+  },
+  "crates/knowdit-kg/src/learn.rs": {
+   "sha": "159db585bb1ff7988c4c17376178ded88805e06f6fcd147ce57d5c563001c312",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-142100",
+   "artifact": ".adversary\\reviews\\gate_20261126-142100.md"
+  },
+  "crates/knowdit-kg/src/learn_pool.rs": {
+   "sha": "af5c0a3024bb4b25fdb5b9ed1242d8e6e1c98861dab661f072394960f56a139c",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-142100",
+   "artifact": ".adversary\\reviews\\gate_20261126-142100.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261126-142100.md": "model: @preset/gate-gemini-25-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 3587, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=5cfe53fc0bc3 | files: ['crates/knowdit-kg/src/checkpoint.rs', 'crates/knowdit-kg/src/learn.rs', 'crates/knowdit-kg/src/learn_pool.rs'] | prompt: gate/adversary-review/gemini-25-flash@1 (langfuse) | caller: unknown\r\n\r\nVERDICT: CLEAR"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261126-142100.md": {
+   "embedded": "4d53cd2d843afc5b77b9319c3e93037edf9f0fd12f471ea962346ebeff6169d6",
+   "disk": "4d53cd2d843afc5b77b9319c3e93037edf9f0fd12f471ea962346ebeff6169d6"
+  }
+ },
+ "mac_key_created": "2026-10-31T02:35:15",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "dQJt+3gjYoBxgcVWEbeT7uYgCYxbJv3NqerwjtTGrlDbvJpiBWAALg/zg5uUbr5a1PY2gdXDOLP3xkLqXgLaBA==",
+ "mac": "fd9e1f946911f55ac663e6584a252ea67c56a2410775fab45e4928e9f8531631"
+}
