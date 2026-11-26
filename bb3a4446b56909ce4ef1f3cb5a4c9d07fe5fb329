@@ -1,0 +1,51 @@
+{
+ "type": "CLEAR",
+ "commit": "bb3a4446b56909ce4ef1f3cb5a4c9d07fe5fb329",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=5cfe53fc0bc3",
+ "when": "20261126-080004",
+ "files": {
+  "crates/knowdit-kg/src/extract_tools.rs": {
+   "sha": "365fa45221218fb866156450c3d4a5e4d43e4e99acc87c32001b3f3d6d0aaee5",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-075959",
+   "artifact": ".adversary\\reviews\\gate_20261126-075959.md"
+  },
+  "tools/semantic_validator_bridge.py": {
+   "sha": "1661c6d20e43f7167047183d5c1235316afb3e59399870c4a5d2ee2e9599a43e",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-075959",
+   "artifact": ".adversary\\reviews\\gate_20261126-075959.md"
+  },
+  "tools/test_bridge_multijudge.py": {
+   "sha": "e125e82435f51133293e4e5b453e564ec59cf4a16a68435edcfe78bc6b745192",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-075959",
+   "artifact": ".adversary\\reviews\\gate_20261126-075959.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261126-075959.md": "model: @preset/gate-gemini-25-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 3145, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=5cfe53fc0bc3 | files: ['crates/knowdit-kg/src/extract_tools.rs', 'tools/semantic_validator_bridge.py', 'tools/test_bridge_multijudge.py'] | prompt: gate/adversary-review/gemini-25-flash@1 (langfuse) | caller: unknown\r\n\r\nVERDICT: CLEAR"
+ },
+ "adjudication": {
+  "denial": "reviews/gate_20261126-075846.md",
+  "outcomes": {
+   "fixed": 2
+  },
+  "detail": ".adversary/adjudications.json"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261126-075959.md": {
+   "embedded": "c1807818463d3a6dc1f4d2b8d0f457bd33560e44ca6b47b3e23b6fe23b9a8abb",
+   "disk": "c1807818463d3a6dc1f4d2b8d0f457bd33560e44ca6b47b3e23b6fe23b9a8abb"
+  }
+ },
+ "mac_key_created": "2026-10-31T02:35:15",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "c4xf00GbD3nalSZ8n5Ssgr4dBCV4nU8oJkr6K3AgCA5ouc92fAKbSBfv5Qp9o0obnSI+Ji0XlU4YiKNcF7XNDQ==",
+ "mac": "6542b525b61590ed015476198c10c632ab48aed6c3f9f93221d3a296aa247cc2"
+}
