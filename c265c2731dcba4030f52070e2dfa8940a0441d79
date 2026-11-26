@@ -1,0 +1,51 @@
+{
+ "type": "CLEAR",
+ "commit": "c265c2731dcba4030f52070e2dfa8940a0441d79",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=5cfe53fc0bc3",
+ "when": "20261126-053652",
+ "files": {
+  "crates/knowdit-kg/src/agents.rs": {
+   "sha": "5db627a066fb399ede3700d8722d6d20f1d0aa687628839af9b6c2ebb9d9e920",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-053646",
+   "artifact": ".adversary\\reviews\\gate_20261126-053646.md"
+  },
+  "crates/knowdit-kg/src/extract_tools.rs": {
+   "sha": "8369aca82619202dd3f31442b994330ce6fff295af0f8781349e32c7fb110c65",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-053646",
+   "artifact": ".adversary\\reviews\\gate_20261126-053646.md"
+  },
+  "tools/fake_semantic_judge.py": {
+   "sha": "a288fc28d162a060cc3f9c5ce3045bec460070842746d7a8012b0233d1fb8256",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-053646",
+   "artifact": ".adversary\\reviews\\gate_20261126-053646.md"
+  },
+  "tools/semantic_validator_bridge.py": {
+   "sha": "9993ed0bff095324bf005e08f2801446f73f426dcdb82db1f49e3748c44ab28b",
+   "model": "@preset/gate-gemini-25-flash",
+   "verdict": "CLEAR",
+   "when": "20261126-053646",
+   "artifact": ".adversary\\reviews\\gate_20261126-053646.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261126-053646.md": "model: @preset/gate-gemini-25-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 3233, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=5cfe53fc0bc3 | files: ['crates/knowdit-kg/src/agents.rs', 'crates/knowdit-kg/src/extract_tools.rs', 'tools/fake_semantic_judge.py', 'tools/semantic_validator_bridge.py'] | prompt: gate/adversary-review/gemini-25-flash@1 (langfuse) | caller: unknown\r\n\r\nVERDICT: CLEAR"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261126-053646.md": {
+   "embedded": "4f5c7b919394879b4a4df7d82c03cdc7783c0540009097654e867f232d5d22e1",
+   "disk": "4f5c7b919394879b4a4df7d82c03cdc7783c0540009097654e867f232d5d22e1"
+  }
+ },
+ "mac_key_created": "2026-10-31T02:35:15",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "nsYDji45HYM9WhWpwr6Y+lscMm4vM2Tr2lf2pnHLAVGwoFsyKN4J1sfs8I33cQKMHulRtD8K0U5BYNoCU00vAQ==",
+ "mac": "44386c428ff38b55b08283a44a13627291ecd850ada1b10677902119a946d59e"
+}
