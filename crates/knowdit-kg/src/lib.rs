@@ -9,6 +9,7 @@ pub mod extract_tools;
 pub mod knowledge_graph;
 pub mod learn;
 pub mod learn_pool;
+pub mod shard_pool;
 pub mod link;
 pub mod merge_kg;
 pub mod project_loader;
