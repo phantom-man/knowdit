@@ -396,6 +396,28 @@ impl LearnSherlockArgs {
     }
 }
 
+/// Does this run checkpoint its extraction chunks?
+///
+/// Deliberately NOT a function of concurrency. It used to require
+/// `concurrency <= 1`, while BOTH lane runners default to `--concurrency 3`,
+/// so checkpointing was silently INACTIVE on every production tranche
+/// (measured: 10 r2 shard logs carry "Checkpointing INACTIVE ... concurrency=3").
+fn checkpointing_enabled(checkpoint_dir: Option<&str>) -> bool {
+    checkpoint_dir.is_some()
+}
+
+/// The sink for one project, or `None` when checkpointing is off.
+///
+/// Single construction site: the sequential path, the concurrent workers and
+/// the concurrent merge loop must agree on the key, and they do only if they
+/// all build the sink here.
+fn checkpoint_sink(
+    checkpoint_dir: Option<&str>,
+    project: &ProjectData,
+) -> Option<knowdit_kg::checkpoint::CheckpointSink> {
+    checkpoint_dir.map(|dir| knowdit_kg::checkpoint::CheckpointSink::new(dir, project.display_id()))
+}
+
 /// Decide the pipeline's outcome from the projects that were LOST.
 ///
 /// A run that lost a project must NOT report success: the caller keys on the
@@ -507,20 +529,19 @@ async fn run_pipeline(
 
     // Checkpoint enable: KNOWDIT_CHECKPOINT_DIR=<dir> activates resumable
     // extraction; unset = no checkpointing (byte-identical behavior).
-    // Sequential path clears per-project after merge; concurrent workers
-    // create per-project sinks (clear-after-merge is a follow-up for
-    // the concurrent path — the tranche_runner uses sequential children).
+    // Both paths checkpoint: each project gets its own sink, and it is cleared
+    // after that project's merge commits. Gating this on `concurrency <= 1` was
+    // the 2026-12-03 defect - both lane runners default to `--concurrency 3`, so
+    // the feature was never active on a production tranche.
     let checkpoint_dir = std::env::var("KNOWDIT_CHECKPOINT_DIR").ok();
-    if checkpoint_dir.is_some() && concurrency <= 1 {
+    if checkpointing_enabled(checkpoint_dir.as_deref()) {
         tracing::info!(
-            "Checkpointing ACTIVE (dir={}, sequential path)",
+            "Checkpointing ACTIVE (dir={}, concurrency={})",
             checkpoint_dir.as_deref().unwrap_or("?"),
-        );
-    } else if checkpoint_dir.is_some() {
-        tracing::warn!(
-            "Checkpointing INACTIVE: KNOWDIT_CHECKPOINT_DIR is set but concurrency={} (concurrent path does not yet checkpoint; use --concurrency 1 for resumable extraction)",
             concurrency,
         );
+    } else if checkpoint_dir.is_some() {
+        tracing::warn!("Checkpointing INACTIVE: KNOWDIT_CHECKPOINT_DIR is set but unusable");
     }
 
     // `failures` and `total` are declared above the completion filter so a
@@ -528,9 +549,7 @@ async fn run_pipeline(
 
     if concurrency <= 1 {
         for project in pending {
-            let sink = checkpoint_dir
-                .as_ref()
-                .map(|dir| knowdit_kg::checkpoint::CheckpointSink::new(dir, project.display_id()));
+            let sink = checkpoint_sink(checkpoint_dir.as_deref(), &project);
             match project
                 .categorize_and_extract(llm, &agent_options, None, sink.as_ref())
                 .await
@@ -591,6 +610,10 @@ async fn run_pipeline(
             let out = out_tx.clone();
             let llm = llm.clone();
             let extract_opts = agent_options.clone();
+            // Cloned into the worker so each project gets its own sink: the
+            // checkpoint is keyed by project id, and a worker may handle many
+            // projects over its lifetime.
+            let ckpt_dir = checkpoint_dir.clone();
             handles.spawn(async move {
                 while let Ok(project) = rx.recv().await {
                     // An extraction failure is REPORTED, not returned: the
@@ -599,8 +622,9 @@ async fn run_pipeline(
                     // (gate_20261107-004223 finding 1). The worker also keeps
                     // draining the queue so one bad project cannot strand the
                     // rest.
+                    let sink = checkpoint_sink(ckpt_dir.as_deref(), &project);
                     let res = project
-                        .categorize_and_extract(&llm, &extract_opts, None, None)
+                        .categorize_and_extract(&llm, &extract_opts, None, sink.as_ref())
                         .await;
                     if out.send((project, res)).await.is_err() {
                         break;
@@ -632,7 +656,21 @@ async fn run_pipeline(
                         .merge_and_write(db, llm, &extract_res, &agent_options, merge_chunking)
                         .await
                     {
-                        Ok(_) => completed_ids.push(project.display_id()),
+                        Ok(_) => {
+                            // The project's data is in the KG now: drop its
+                            // checkpoint so a later run does not resume a
+                            // project that is already written.
+                            if let Some(sink) = checkpoint_sink(checkpoint_dir.as_deref(), &project) {
+                                if let Err(e) = sink.clear() {
+                                    tracing::warn!(
+                                        "Checkpoint clear failed for {}: {}",
+                                        project.display_id(),
+                                        e,
+                                    );
+                                }
+                            }
+                            completed_ids.push(project.display_id());
+                        }
                         Err(e) => {
                             tracing::error!(
                                 "Failed to merge/write project {}: {}",
@@ -711,7 +749,7 @@ async fn run_pipeline(
 
 #[cfg(test)]
 mod tests {
-    use super::pipeline_outcome;
+    use super::{checkpointing_enabled, pipeline_outcome};
 
     fn lost(id: &str, why: &str) -> (String, String) {
         (id.to_string(), why.to_string())
@@ -849,6 +887,22 @@ mod tests {
         assert!(msg.contains("2 of 3 project(s) failed"), "got: {msg}");
         assert!(msg.contains("c4-21"), "got: {msg}");
         assert!(msg.contains("unaccounted"), "got: {msg}");
+    }
+
+    /// 2026-12-03 defect: the checkpoint was gated on `concurrency <= 1`, while both
+    /// lane runners default to `--concurrency 3` - so it was never active in
+    /// production. Enabling must not depend on the concurrency at all.
+    #[test]
+    fn checkpointing_is_active_at_lane_concurrency() {
+        assert!(
+            checkpointing_enabled(Some("E:/knowdit/checkpoints")),
+            "the lane runners default to --concurrency 3; a concurrency-qualified gate \
+             means the checkpoint is never active in production"
+        );
+        assert!(
+            !checkpointing_enabled(None),
+            "an unset dir must leave checkpointing off"
+        );
     }
 
     /// gate_20261107-013907: the counts must come from PROJECT IDENTITY, not
