@@ -1,0 +1,30 @@
+{
+ "type": "CLEAR",
+ "commit": "4789446bb4548bb70b8d743dbb97c284842e8e4a",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=428f0c1c1209",
+ "when": "20261203-211228",
+ "files": {
+  "crates/knowdit/src/cmd/learn/learn.rs": {
+   "sha": "e6600d8ce7970d190c460cbcbf693901208610995c6fd5f6a1b9d3eba8ef38b1",
+   "model": "@preset/gate-gemini-38-flash",
+   "verdict": "CLEAR",
+   "when": "20261203-211224",
+   "artifact": ".adversary\\reviews\\gate_20261203-211224.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261203-211224.md": "model: @preset/gate-gemini-38-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 2809, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=428f0c1c1209 | files: ['crates/knowdit/src/cmd/learn/learn.rs'] | prompt: gate/adversary-review/gemini-25-flash@1 (langfuse) | caller: unknown\r\n\r\nVERDICT: CLEAR"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261203-211224.md": {
+   "embedded": "1c8de4c4b4e6d8c3ed0d6fac616409c3cab63a469d689ba29b320d1261226b1a",
+   "disk": "1c8de4c4b4e6d8c3ed0d6fac616409c3cab63a469d689ba29b320d1261226b1a"
+  }
+ },
+ "mac_key_created": "2026-10-31T02:35:15",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "LG7EKSrTerFLzMH2JN0LVF2xr2eI2N/lJ/mkituMSmE+sLQ67j9xJw7NmgB3naYHZy8Y66qFif0f/OgSp/XdDw==",
+ "mac": "32f3537697607b56af79f1f8f82629adc94828398bcffa4b6eefb1b5706c8fed"
+}
