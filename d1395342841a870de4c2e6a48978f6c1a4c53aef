@@ -1,0 +1,51 @@
+{
+ "type": "CLEAR",
+ "commit": "d1395342841a870de4c2e6a48978f6c1a4c53aef",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=428f0c1c1209",
+ "when": "20261210-050723",
+ "files": {
+  ".githooks/.gitattributes": {
+   "sha": "669210aede60a56a70b528e7a8a701409122ba48cc77877e04d905006e4d1546",
+   "model": "@preset/gate-haiku-55",
+   "verdict": "CLEAR",
+   "when": "20261210-050718",
+   "artifact": ".adversary\\reviews\\gate_20261210-050718.md"
+  },
+  ".githooks/adversary_audit.py": {
+   "sha": "6f3bc180ca9ec6294763037dd19fdc46c95e665e05641d61d731eacfbd6fdbad",
+   "model": "@preset/gate-haiku-55",
+   "verdict": "CLEAR",
+   "when": "20261210-050718",
+   "artifact": ".adversary\\reviews\\gate_20261210-050718.md"
+  },
+  ".githooks/note_signing.py": {
+   "sha": "de623f856a1f4d0db733ea5e0356ece3b9a94b637c54bc4343105aa54bd06eb0",
+   "model": "@preset/gate-haiku-55",
+   "verdict": "CLEAR",
+   "when": "20261210-050718",
+   "artifact": ".adversary\\reviews\\gate_20261210-050718.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261210-050718.md": "model: @preset/gate-haiku-55 | provider: anthropic-messages | usage: {'prompt_tokens': 20212, 'completion_tokens': 2906, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=428f0c1c1209 | files: ['.githooks/.gitattributes', '.githooks/adversary_audit.py', '.githooks/note_signing.py'] | prompt: gate/adversary-review/haiku-55@3 (langfuse) | caller: unknown\r\n\r\nParagraph 1 (review coverage): I reviewed all three staged files. In `.githooks/.gitattributes`, I checked that the added `note_signing.py text eol=lf` line is well-formed and consistent with the other entries, and that it pins line endings for the new module. In `.githooks/adversary_audit.py`, I checked the new `_CHAIN_CACHE` and `_first_chain_bound_ancestor` for the `_READ_ERROR`, `None`, and cached-value paths, the `_strict_mac_enabled` gate on the unsigned, unkeyed, and foreign-stamp early returns, and the ed25519 block in `_verify_chain_mac`: the HEAD-tree trust anchor read, the `commit` field and `chain_prior` position checks, the `bad_sig` and `error:` fail-closed branches, and the catch-all `except Exception`. I also confirmed that `json`, `_READ_ERROR`, and `_git` are already in use earlier in the file, so the new references resolve. In `.githooks/note_signing.py`, I checked `canonical_body` and `sign`/`verify` symmetry, the `surrogatepass` encoding, `load_trust_anchor_data` on malformed input (which the caller catches), `keygen` creating the key with `O_EXCL` at mode 0600, and `pin-key`. I found no defect that the visible bytes ground. The remaining concerns depend on the notarizer's chain_prior generation, which is not in the window, so I did not report them.\r\n\r\nNo findings.\r\n\r\nVERDICT: CLEAR"
+ },
+ "adjudication": {
+  "denial": "reviews/gate_20261209-120352.md",
+  "outcomes": {
+   "fixed": 1
+  },
+  "detail": ".adversary/adjudications.json"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261210-050718.md": {
+   "embedded": "c4a9d247e79b59b162a48d4bae2588a93ebefa638050d9124a0902f2c6c6bf99",
+   "disk": "c4a9d247e79b59b162a48d4bae2588a93ebefa638050d9124a0902f2c6c6bf99"
+  }
+ },
+ "mac_key_created": "2026-10-31T02:35:15",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "Px9zP/YPIhqaWQyQwodvpaMCpLUgMDEQT0UTFcn5a3Uo/NOWYHmCwDgUBrZM9YNWE0xTUxNAciaaZ/+rDwlXAg==",
+ "mac": "a72b996b1075bd68b755dd5c547c511971e1a7ef1b080981056d29c718647797"
+}
