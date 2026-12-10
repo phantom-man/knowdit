@@ -1,0 +1,37 @@
+{
+ "type": "CLEAR",
+ "commit": "7a4513aafb8530c2bcb52b4f59496ec6172c8d66",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=428f0c1c1209",
+ "when": "20261210-101448",
+ "files": {
+  ".gate-trust/keys.json": {
+   "sha": "6087f83655467b799718fe8c8d1e1100111cd5bcdb78b86300c1103978e17e75",
+   "model": "@preset/gate-haiku-55",
+   "verdict": "CLEAR",
+   "when": "20261210-101444",
+   "artifact": ".adversary\\reviews\\gate_20261210-101444.md"
+  },
+  ".githooks/adversary_audit.py": {
+   "sha": "45d6dff23d7f5e0792b2703c62ff12fc3c37c7f4184f7bd5a3463ad31a500144",
+   "model": "@preset/gate-haiku-55",
+   "verdict": "CLEAR",
+   "when": "20261210-101444",
+   "artifact": ".adversary\\reviews\\gate_20261210-101444.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261210-101444.md": "model: @preset/gate-haiku-55 | provider: anthropic-messages | usage: {'prompt_tokens': 7023, 'completion_tokens': 1135, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=428f0c1c1209 | files: ['.gate-trust/keys.json', '.githooks/adversary_audit.py'] | prompt: gate/adversary-review/haiku-55@3 (langfuse) | caller: unknown\r\n\r\nThe staged files are `keys.json` and `adversary_audit.py`. I reviewed `keys.json` (basename `keys.json`, the new 9-line file under `.gate-trust/`). It is a valid JSON object with one `keys` entry carrying `id`, `pubkey_b64`, and `owner` fields. I checked that the structure is well-formed and that the id and owner match the rebuttal. I found no defect in the bytes shown. I could not verify the rebuttal's claims about provenance (the untracked file since 2026-11-23) or about the key being byte-identical across repos, and those are outside the provided bytes, so I do not treat them as findings. I reviewed `adversary_audit.py` (basename `adversary_audit.py`, the `main` function around lines 719-858). The only change is the new `reconfigure(errors=\"replace\")` loop over stdout and stderr. I checked that the `AttributeError` and `ValueError` handlers cover streams without `reconfigure` and detached streams. I checked that `errors` changes only encoding-error handling and does not affect the audit's control flow, return codes, or the violation logic that follows. The rest of `main` is unchanged in this diff. I found no defect.\r\n\r\nNo findings.\r\n\r\nVERDICT: CLEAR"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261210-101444.md": {
+   "embedded": "ef41b4e48c300541944bc1d18afb21096ea5a9f3f1bd97d7aebb22bc51894297",
+   "disk": "ef41b4e48c300541944bc1d18afb21096ea5a9f3f1bd97d7aebb22bc51894297"
+  }
+ },
+ "mac_key_created": "2026-10-31T02:35:15",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "Qd4MBYwlkGkHcMp2aX7zqkUVZRIe9Y3ZWv7oXn9TY/CCe8XMAdVsthIXI1Z12Et0cbGhXuijBjw+YW4E/8QRCA==",
+ "mac": "858723bba64ba5b0a1ae4d0a7d907c462543f89f58ba27927a3c6fc973bf103b"
+}
