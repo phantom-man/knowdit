@@ -42,7 +42,15 @@ CODE_EXTS = {".py", ".js", ".json", ".ts", ".jsx", ".tsx", ".html", ".css", ".ps
              # EV-029 (2026-09-04): ES-module / CommonJS / TS-module forms (parity with the gate)
              ".mjs", ".cjs", ".mts", ".cts",
              # OWNER RULING 2026-10-02 (parity with the gate): agent-modified .txt is reviewed
-             ".txt"}
+             ".txt",
+             # EV-594 (2026-11-27, parity with the gate): C++ header and template-body forms.
+             # Without '.hpp' a header-only commit was neither reviewed nor notarized; this
+             # auditor would ALSO have called such a commit clean, so both copies must move.
+             ".hpp", ".hxx", ".hh", ".cc", ".cxx", ".ipp", ".inl",
+             # tools/gate-tpl-review-blindspot (parity with the gate, owner order 2026-12-08):
+             # '.tpl' templates carry the production enforcement plugin; without them here
+             # the vendored auditor would ALSO call template-only commits clean.
+             ".tpl"}
 GATED_PREFIXES = (".githooks/", ".github/workflows/")
 # 2026-09-06: extensionless git hook files are code wherever they live (parity with the gate);
 # confined to commits after the per-repo rules epoch (see _hook_names_apply)
@@ -312,14 +320,73 @@ def _first_keyed_ancestor(repo, rev, ref):
     return (None, None)
 
 
+_CHAIN_CACHE = {}
+# (repo, ref, commit) -> that commit's note chain_prior, or None (no note / no
+# chain_prior), or _READ_ERROR (the note could not be READ - never classifiable as
+# absent). Memoized like _KEYED_CACHE: the positional grandfather walk visits the
+# ancestors of every signed pre-binding note, and without this cache a history with
+# no chain-bound note yet cost O(notes x history) git-notes subprocesses.
+
+
+def _first_chain_bound_ancestor(repo, rev, ref):
+    """Nearest ancestor commit whose note carries a chain_prior, with its value -
+    the positional boundary of the binding generation (owner ruling 2026-12-10).
+    Returns (commit, chain_prior); (None, None) when none exists; (False, None)
+    when the history walk itself FAILED so callers can fail closed."""
+    rc, log = _git(repo, ["log", "--format=%H", rev], check=False)
+    if rc != 0:
+        return (False, None)
+    for c in (log.split() if log else []):
+        if c == rev:
+            # identity-based self-exclusion, same as _first_keyed_ancestor (a
+            # backdated rev lists its parent first; committer dates are hostile)
+            continue
+        k = (repo, ref, c)
+        if k in _CHAIN_CACHE:
+            cp = _CHAIN_CACHE[k]
+            if cp is _READ_ERROR:
+                return (False, None)
+            if cp:
+                return (c, cp)
+            continue
+        rc2, raw = _git(repo, ["notes", "--ref", ref, "show", c], check=False)
+        if rc2 == 1:
+            _CHAIN_CACHE[k] = None      # git's definitive "no note found"
+            continue
+        if rc2 != 0:
+            return (False, None)        # read ERROR: never memoized, never 'absent'
+        try:
+            pn = json.loads(raw)
+        except ValueError:
+            return (False, None)
+        cp = pn.get("chain_prior") if isinstance(pn, dict) else None
+        if isinstance(cp, str) and cp:
+            _CHAIN_CACHE[k] = cp
+            return (c, cp)
+        _CHAIN_CACHE[k] = None
+    return (None, None)
+
+
+def _strict_mac_enabled():
+    """option A: --strict-mac (env ADVERSARY_STRICT_MAC=1) refuses unverifiable /
+    unsigned / unknown-key notes instead of degrading fail-open. Enable only after
+    the signing generation is installed AND every repo pins its public key."""
+    return os.environ.get("ADVERSARY_STRICT_MAC", "") == "1"
+
+
 def _verify_chain_mac(repo, rev, ref, note):
-    """T3.3 / hole H1: verify the note's HMAC chain binding. Returns None when
+    """T3.3 / hole H1: verify the note's integrity and POSITION. Returns None when
     valid/legacy/unkeyed, or a problem string that escalates the finding.
     Legacy: a note WITHOUT a mac is 'legacy-unsigned' only while NO ancestor
     note carries a mac (POSITIONAL, 2026-10-26 - note-controlled dates are
     forger-writable); expected history, NOT a violation. A note
     CARRYING a mac that does not verify, or one whose embedded artifact hashes
-    no longer match, is a violation (the tripwire fires)."""
+    no longer match, is a violation (the tripwire fires).
+    Signed notes (2026-12-10, tools/ed25519-chain-binding-gap): the signature
+    covers chain_prior and the signed commit field, so a valid signature at the
+    WRONG position (a spliced/reordered note) is a violation in EVERY mode; a
+    signed note without chain_prior is pre-binding generation only while no
+    chain-bound ancestor exists. The trust anchor comes from HEAD's tree."""
     import hashlib
     import hmac as _h
     # gate round 2026-10-23 (re-vendor reviews, colibri LOW + repo-memory
@@ -331,6 +398,11 @@ def _verify_chain_mac(repo, rev, ref, note):
     # one integrity datum they can (the comments claimed they did).
     if not isinstance(note, dict):
         return "note is not a JSON object (malformed)"
+    # gate_20261126-131931 MEDIUM: strict mode requires EVERY note to carry a
+    # verified pinned-key signature; refuse unsigned notes before any legacy or
+    # unkeyed early return can accept them.
+    if _strict_mac_enabled() and not (note.get("sig_alg") == "ed25519" and note.get("sig")):
+        return "note carries no ed25519 signature - --strict-mac refuses"
     key_p = os.path.join(repo, ".adversary", "note_hmac.key")
     key = None
     # gate round 2026-10-23 (colibri re-vendor review MEDIUM): the legacy
@@ -442,6 +514,101 @@ def _verify_chain_mac(repo, rev, ref, note):
                 _want = live_sha
             if live_sha != _want:
                 return "artifact %s changed on disk after notarization (tampered evidence)" % rel
+    # gate_20261126 HIGH: the ed25519 check runs AFTER the artifact integrity checks
+    # above (they need no key and must run for EVERY note) but BEFORE the mac-less /
+    # unkeyed early returns below - otherwise a signed-but-mac-less note is accepted
+    # with its signature never verified, and a validly signed note in a keyless clone
+    # is falsely refused by the legacy stamp check.
+    # option A (owner approved 2026-11-23): verify an ed25519 signature against
+    # the repo-pinned trust anchor (.gate-trust/keys.json) - no shared secret, so
+    # CI/foreign clones verify too. Valid pinned-key sig -> CLEAR; tampered ->
+    # violation; unknown key/unsigned -> --strict-mac refuses, else legacy HMAC.
+    if note.get("sig_alg") == "ed25519" and note.get("sig"):
+        try:
+            import sys as _sys
+            _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import note_signing
+            # THE TRUST ANCHOR IS READ FROM HEAD'S TREE, NEVER THE WORKING TREE
+            # (gate_20261209-121850 HIGH): a local edit to .gate-trust/keys.json
+            # must never add a verifying key - the anchor is owner-pinned by a
+            # GATED commit. Same rule and posture as the baseline read below:
+            # absent from HEAD's tree = empty trust (strict refuses; transition
+            # degrades to the legacy path), an unparseable blob is a violation.
+            rc_a, anchor_raw = _git(repo, ["show", "HEAD:.gate-trust/keys.json"],
+                                     check=False)
+            trust = {}
+            if rc_a == 0 and anchor_raw.strip():
+                trust = note_signing.load_trust_anchor_data(json.loads(anchor_raw))
+            _ok, _reason = note_signing.verify(note, trust)
+            if _ok:
+                # A VALID pinned-key signature authenticates the entire canonical
+                # note body (the same fields the legacy HMAC bound) - and, since
+                # 2026-12-10, the note's POSITION: chain_prior is inside the signed
+                # body and the signed commit field names the commit. Verify both
+                # against the audited history; a genuine note at a wrong position
+                # is tampering in EVERY mode (like a malformed signature).
+                c_field = note.get("commit")
+                if isinstance(c_field, str) and c_field and c_field != rev:
+                    return ("note commit field %s does not match the audited "
+                            "commit %s - spliced/replayed note"
+                            % (c_field[:12], rev[:12]))
+                cp = note.get("chain_prior")
+                if cp is not None:
+                    if not isinstance(cp, str) or not cp:
+                        return ("chain_prior is malformed (%r) - position binding "
+                                "unverifiable" % (cp,))
+                    anc, prior = _first_keyed_ancestor(repo, rev, ref)
+                    if anc is False:
+                        return "chain_prior walk failed (cannot verify position)"
+                    want = prior if anc is not None else "GENESIS"
+                    if cp != want:
+                        return ("chain_prior mismatch (note spliced/reordered or "
+                                "predecessor note tampered)")
+                else:
+                    # POSITIONAL GRANDFATHER (the mac-less-legacy pattern): a signed
+                    # note without chain_prior is pre-binding generation ONLY while
+                    # no ancestor note carries one; once the generation starts, a
+                    # missing binding is tampering (stale generation or replay).
+                    anc, _cp = _first_chain_bound_ancestor(repo, rev, ref)
+                    if anc is False:
+                        return "chain_prior walk failed (cannot verify position)"
+                    if anc is not None:
+                        return ("signed note has no chain_prior but chain-bound "
+                                "notes precede it (stale generation or replay?)")
+                # In strict mode a valid signature is sufficient (the legacy HMAC
+                # key is not required on a verifier that does not carry one).
+                return None
+            elif _reason == "bad_sig":
+                return "ed25519 signature invalid (note body tampered)"
+            elif str(_reason).startswith("error:"):
+                # External review 2026-12-09 (MEDIUM, found INDEPENDENTLY in two repos'
+                # gate runs): verify() swallows decode/verify failures into a soft
+                # 'error:' reason; without this branch it matched neither 'bad_sig' nor
+                # strict mode and FELL THROUGH to the legacy path - a keyless clone in
+                # transition mode ACCEPTED a note whose signature was malformed and
+                # never verified. Fail closed in EVERY mode: a malformed signature is
+                # corrupted/tampered input, not a transition gap.
+                return ("ed25519 signature malformed (%s) - refused in every mode"
+                        % _reason)
+            elif _strict_mac_enabled():
+                # unknown key / unsigned: strict refuses immediately; in the
+                # transition (strict off) execution falls through to the legacy
+                # HMAC path below, which degrades fail-open as before.
+                return "ed25519 key not pinned (%s) - --strict-mac refuses" % _reason
+        except ImportError:
+            if _strict_mac_enabled():
+                return "ed25519 present but cryptography/note_signing absent - --strict-mac refuses"
+            pass   # cryptography/note_signing absent -> legacy HMAC (fail-open)
+        except Exception as exc:
+            # Tripwire law (external review 2026-12-09, Class-A propagation arc):
+            # the verifier must NEVER crash on the input it exists to judge. A
+            # malformed anchor (bad JSON / wrong shape) or a malformed sig field
+            # (unhashable key id) previously raised out of _verify_chain_mac and
+            # aborted the ENTIRE audit walk. Fail closed: an unparseable signature
+            # is corrupted/tampered input, not an environment gap - unlike the
+            # ImportError branch above, this does NOT degrade in transition mode.
+            return ("ed25519 verification error (%s: %s) - note sig or trust "
+                    "anchor malformed" % (type(exc).__name__, str(exc)[:80]))
     mac = note.get("mac")
     if not mac:
         # LEGACY IS POSITIONAL (2026-10-26): a mac-less note is legacy-unsigned
@@ -483,8 +650,9 @@ def _verify_chain_mac(repo, rev, ref, note):
     if key is None or not note_stamp or not local_stamp or note_stamp != local_stamp:
         # also covers the no-key clone (.adversary never cloned - CI is the
         # auditor primary deployment, gate_20261009-053337 HIGH)
+        if _strict_mac_enabled():
+            return "mac unverifiable (no/foreign key or stamp) - --strict-mac refuses"
         return None
-        # a future owner ruling may add --strict-mac to make this fatal
     anc, prior = _first_keyed_ancestor(repo, rev, ref)
     if anc is False:
         # 2026-10-26: previously degraded silently to a GENESIS prior; a failed
