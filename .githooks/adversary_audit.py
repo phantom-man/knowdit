@@ -726,6 +726,14 @@ def main(argv=None):
     ap.add_argument("--strict-override", action="store_true",
                     help="owner OVERRIDE commits count as violations too")
     a = ap.parse_args(argv)
+    # The audit prints HOSTILE note content (commit subjects can carry a BOM or any
+    # non-console byte): a cp1252 console must never abort the walk with UnicodeEncodeError
+    # after real violations were already found (work-repo spot audit, 2026-12-10).
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
 
     rc, root = _git(os.path.abspath(a.repo), ["rev-parse", "--show-toplevel"], check=False)
     if rc != 0:
