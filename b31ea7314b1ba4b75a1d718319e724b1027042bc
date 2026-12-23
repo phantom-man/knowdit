@@ -1,0 +1,45 @@
+{
+ "type": "CLEAR",
+ "commit": "b31ea7314b1ba4b75a1d718319e724b1027042bc",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=428f0c1c1209",
+ "when": "20261223-130824",
+ "files": {
+  "crates/knowdit-kg/src/extract_tools.rs": {
+   "sha": "82be4fff480bd6857faba40a95d830831ce70b75342183fda85983f222ca8382",
+   "model": "@preset/gate-gemini-38-flash",
+   "verdict": "CLEAR",
+   "when": "20261223-130820",
+   "artifact": ".adversary\\reviews\\gate_20261223-130820.md"
+  },
+  "tools/knowdit_lane/semantic_validator.py": {
+   "sha": "b1213ebf5aa5b110cd4d8aa97474f0125783ac2e9bb679922052a4e17d3bc398",
+   "model": "@preset/gate-gemini-38-flash",
+   "verdict": "CLEAR",
+   "when": "20261223-130820",
+   "artifact": ".adversary\\reviews\\gate_20261223-130820.md"
+  },
+  "tools/knowdit_lane/semantic_validator_config.json": {
+   "sha": "b81d5751c5e7881442fd42a95229f0787d3cdb75f0380c3cf5e95f2e5470bd69",
+   "model": "@preset/gate-gemini-38-flash",
+   "verdict": "CLEAR",
+   "when": "20261223-130820",
+   "artifact": ".adversary\\reviews\\gate_20261223-130820.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261223-130820.md": "model: @preset/gate-gemini-38-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 17566, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=428f0c1c1209 | files: ['crates/knowdit-kg/src/extract_tools.rs', 'tools/knowdit_lane/semantic_validator.py', 'tools/knowdit_lane/semantic_validator_config.json'] | prompt: gate/adversary-review/gemini-25-flash@2 (langfuse) | caller: unknown\r\n\r\nI have reviewed all staged changes across the following three files:\r\n\r\n1. `crates/knowdit-kg/src/extract_tools.rs`: Verified `from_env_for_test` path resolution logic for `validator_module_dir`. Checked `root` path resolution via `env!(\"CARGO_MANIFEST_DIR\")`, path joining with `tools/knowdit_lane`, existence checking for `semantic_validator.py`, fallback to `../Nexusmill/tools/knowdit_lane`, and type compatibility with `Option<String>`. No broken callers, invalid path operations, or type mismatches were found.\r\n2. `tools/knowdit_lane/semantic_validator.py`: Checked parsing and tokenization (`_tokens`, `distinctive_tokens`), Solidity regex parsing (`_contract_spans`, `_find_function`), anchor resolution (`resolve_source`), claim decomposition (`decompose_claims`), quote binding (`_quote_binding`), ledger aggregation (`claim_ledger`), duplicate quote penalties, inter-rater metrics (`cohens_kappa`, `krippendorff_alpha`), dimension calculations (`dimension_scores`), trap execution (`run_traps`), bias checks (A/B BA swap and temperature-0 test-retest), and verdict gating in `validate`. Zero-division guards, exception handling around injected judges, and fail-closed behaviors were verified.\r\n3. `tools/knowdit_lane/semantic_validator_config.json`: Checked all required configuration sections (`judge`, `consensus`, `dedup`, `calibration`, `denylist`, `required_fields`, `categories`, `dimensions`, `traps`) expected by `load_config`. Checked numeric ranges, threshold definitions, weights, and trap fixtures against validator expectations.\r\n\r\nNo logic defects, broken contracts, or unhandled paths were introduced.\r\n\r\nVERDICT: CLEAR"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261223-130820.md": {
+   "embedded": "b32c679650437642729154bbf75bfbd662f75ffd0da51d22e4023a2607625202",
+   "disk": "b32c679650437642729154bbf75bfbd662f75ffd0da51d22e4023a2607625202"
+  }
+ },
+ "mac_key_created": "2026-12-23T13:08:24",
+ "chain_prior": "30daf02370a2c57f24f5cf76136bc0b8b77981f44d82a28af592e86536122b29",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "Igfvd7O0Np15P6SzE7zwNHF7MV9X7VCTuxJSDSLLM5RTjfYkcXb39owDpHh7ttiatYxZNbuhGD+BdAzNASCBAg==",
+ "mac": "82bfc9af3220cfbcf848353553f2f8ba95da2755ce12cb43ece929aea85e1155"
+}
