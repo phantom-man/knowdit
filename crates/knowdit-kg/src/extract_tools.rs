@@ -682,7 +682,9 @@ mod tests {
         // from env or an explicit config struct - no hardcoded model or per-agent branch.
         let cfg = ValidatorToolConfig::from_env_for_test();
         if skip_without_validator(&cfg) {
-            eprintln!("skipping: semantic_validator.py not present (sibling Nexusmill checkout absent)");
+            eprintln!(
+                "skipping: semantic_validator.py not present (sibling Nexusmill checkout absent)"
+            );
             return;
         }
         assert!(
@@ -822,7 +824,9 @@ mod tests {
     fn family_commands_alone_are_not_labeled_no_judge() {
         let mut cfg = ValidatorToolConfig::from_env_for_test();
         if skip_without_validator(&cfg) {
-            eprintln!("skipping: semantic_validator.py not present (sibling Nexusmill checkout absent)");
+            eprintln!(
+                "skipping: semantic_validator.py not present (sibling Nexusmill checkout absent)"
+            );
             return;
         }
         let fake_judge = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -879,7 +883,9 @@ mod tests {
     fn semantic_quality_tool_uses_configured_judge_adapter() {
         let mut cfg = ValidatorToolConfig::from_env_for_test();
         if skip_without_validator(&cfg) {
-            eprintln!("skipping: semantic_validator.py not present (sibling Nexusmill checkout absent)");
+            eprintln!(
+                "skipping: semantic_validator.py not present (sibling Nexusmill checkout absent)"
+            );
             return;
         }
         let fake_judge = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
