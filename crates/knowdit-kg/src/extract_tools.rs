@@ -370,11 +370,17 @@ impl ValidatorToolConfig {
             // Test-only: derive the validator module dir from the repo layout (the
             // same value production takes from KNOWDIT_VALIDATOR_MODULE_DIR). Earlier
             // runs relied on an ambient env var and failed when the shell lacked it.
-            validator_module_dir: Some(
-                root.join("../Nexusmill/tools/knowdit_lane")
-                    .to_string_lossy()
-                    .into_owned(),
-            ),
+            // Prefer the repo-local vendored validator so CI and standalone clones
+            // run the same tests; fall back to the sibling Nexusmill checkout.
+            validator_module_dir: Some({
+                let local = root.join("tools/knowdit_lane");
+                let chosen = if local.join("semantic_validator.py").exists() {
+                    local
+                } else {
+                    root.join("../Nexusmill/tools/knowdit_lane")
+                };
+                chosen.to_string_lossy().into_owned()
+            }),
             config_path: None,
             judge_command: None,
             judge_families: None,

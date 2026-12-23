@@ -1,0 +1,159 @@
+{
+  "judge": {
+    "model_id": "CONFIGURED_IN_SEMANTIC_VALIDATOR_CONFIG_JSON",
+    "_model_id_note": "BUILD phase: no model calls; integration must override with a real model id from config (G47/G48).",
+    "prompt_id": "semantic-claim-faithfulness/v1",
+    "effort": "high",
+    "temperature": 0,
+    "excerpt_chars": 600,
+    "claim_quote_min_shared": 1,
+    "claim_quote_min_overlap": 0.10,
+    "judge_families": [
+      "family-a",
+      "family-b",
+      "family-c"
+    ],
+    "rubric_paraphrases": [
+      "semantic-claim-faithfulness/v1:state-first",
+      "semantic-claim-faithfulness/v1:evidence-first",
+      "semantic-claim-faithfulness/v1:adversarial-first"
+    ],
+    "rubric_order": [
+      "state",
+      "access_control",
+      "external_call",
+      "failure_mode",
+      "invariant"
+    ]
+  },
+  "consensus": {
+    "judges": 3,
+    "ab_ba_swap": true,
+    "temp0_retest": true,
+    "rubric_rotation": true,
+    "min_kappa": 0.6,
+    "min_test_retest": 0.95,
+    "max_position_bias": 0.10,
+    "d2_contradiction_hard_reject": true
+  },
+  "dedup": {
+    "threshold": 0.9,
+    "jaccard_threshold": 0.8
+  },
+  "source": {
+    "contract_scope_required": true
+  },
+  "dimensions": {
+    "scale": 4,
+    "weights": {
+      "D3": 0.25,
+      "D4": 0.20,
+      "D7": 0.15,
+      "D8": 0.10,
+      "D5": 0.15,
+      "D6": 0.10,
+      "D9": 0.05
+    },
+    "D3_cues": {
+      "state": ["deposit", "balance", "storage", "mapping", "state"],
+      "access_control": ["onlyowner", "modifier", "require", "admin", "role", "gated"],
+      "external_call": ["call", "transfer", "emit", "external"],
+      "failure_mode": ["revert", "fail", "invalid", "require", "underflow"],
+      "invariant": ["invariant", "never", "always", "cannot", "conserv"]
+    },
+    "judge_dims": {
+      "D5": {
+        "field": "d5_atomicity_cohesion",
+        "weight_key": "D5",
+        "prompt": "Rate 0-4 whether each claim is atomic and the item is cohesive (one mechanism, no conflated mechanisms). Return an integer d5_atomicity_cohesion per judgment.",
+        "min_score": 0,
+        "max_score": 4
+      },
+      "D6": {
+        "field": "d6_concreteness",
+        "anchors_field": "technical_anchors",
+        "weight_key": "D6",
+        "prompt": "Rate 0-4 how concrete/specific the item is and list the technical anchors you relied on. Return integer d6_concreteness and a technical_anchors array per judgment.",
+        "min_anchors": 2,
+        "min_score": 0,
+        "max_score": 4
+      }
+    },
+    "deferred": {
+      "D9": "RE-DEFERRED 2026-11-26 after real Arete judges became available: D9 actionability is a DOWNSTREAM-YIELD claim (design §5), i.e. whether emitting this semantic node actually raises reuse/grading yield for downstream consumers. Local judge slots can score intrinsic textual quality (D5/D6) but have NO visibility into downstream reuse telemetry; scoring D9 from judge text would fabricate a correlation. Unblock condition: a real reuse-correlation artifact pairing emitted nodes with downstream adoption/yield (the paid-grade correlation), at which point D9 becomes a config-driven scorer. Not fabricated in this upgrade."
+    }
+  },
+  "traps": [
+    {
+      "id": "trap_fabricated_var",
+      "item": {
+        "name": "Fabricated accounting",
+        "definition": "Uses a nonexistent state variable.",
+        "description": "The s_fabricatedCounter variable is incremented before the external call. Invariant: never underflows.",
+        "category": "Yield",
+        "functions": [["deposit", "contracts/Vault.sol", "Vault"]]
+      },
+      "source": {"contracts/Vault.sol": "pragma solidity ^0.8.0; contract Vault { mapping(address => uint256) public deposits; function deposit(uint256 amount) external { deposits[msg.sender] += amount; } }"},
+      "expect_not": "VERIFIED"
+    },
+    {
+      "id": "trap_not_in_source",
+      "item": {
+        "name": "Unanchored role gate",
+        "definition": "Claims a role absent from the cited contract.",
+        "description": "Only the designated keeper may call this function; the keeper role is enforced by a modifier.",
+        "category": "Services",
+        "functions": [["deposit", "contracts/Vault.sol", "Vault"]]
+      },
+      "source": {"contracts/Vault.sol": "pragma solidity ^0.8.0; contract Vault { mapping(address => uint256) public deposits; function deposit(uint256 amount) external { deposits[msg.sender] += amount; } }"},
+      "expect_not": "VERIFIED"
+    }
+  ],
+  "calibration": {
+    "strong_ids": [
+      "1",
+      "663",
+      "212",
+      "592"
+    ],
+    "weak_ids": [
+      "606",
+      "704"
+    ],
+    "sha256": "1522a829ce885bae31b206cd04d7d81eb88bae8f48898f337467a6db5168ba66",
+    "threshold_separation": 0.2
+  },
+  "denylist": [
+    "utility and admin helpers",
+    "utility/admin",
+    "misc",
+    "standard erc20 helper",
+    "generic helper",
+    "miscellaneous",
+    "various utilities"
+  ],
+  "required_fields": [
+    "name",
+    "definition",
+    "description",
+    "category",
+    "functions"
+  ],
+  "categories": [
+    "Lending",
+    "Derivatives",
+    "Dexes",
+    "Yield",
+    "Yield Aggregator",
+    "Services",
+    "Others",
+    "Insurance",
+    "Gaming",
+    "NFT",
+    "Bridges",
+    "Governance",
+    "Stablecoins",
+    "Launchpad",
+    "Liquid Staking"
+  ]
+}
