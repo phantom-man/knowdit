@@ -48,8 +48,12 @@ where
     let process = Arc::new(process);
     let mut handles = Vec::with_capacity(workers);
     for _ in 0..workers {
-        let (counter, slots, errors, process) =
-            (counter.clone(), slots.clone(), errors.clone(), process.clone());
+        let (counter, slots, errors, process) = (
+            counter.clone(),
+            slots.clone(),
+            errors.clone(),
+            process.clone(),
+        );
         handles.push(tokio::spawn(async move {
             loop {
                 let Some(idx) = claim_next(&counter, total) else {
@@ -237,6 +241,9 @@ mod tests {
         // The run reports failure and the message names the failed index.
         let err = outcome.expect_err("failed shard must surface an error");
         let msg = format!("{err}");
-        assert!(msg.contains("1"), "error must name failed index, got: {msg}");
+        assert!(
+            msg.contains("1"),
+            "error must name failed index, got: {msg}"
+        );
     }
 }

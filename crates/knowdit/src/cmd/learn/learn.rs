@@ -660,7 +660,8 @@ async fn run_pipeline(
                             // The project's data is in the KG now: drop its
                             // checkpoint so a later run does not resume a
                             // project that is already written.
-                            if let Some(sink) = checkpoint_sink(checkpoint_dir.as_deref(), &project) {
+                            if let Some(sink) = checkpoint_sink(checkpoint_dir.as_deref(), &project)
+                            {
                                 if let Err(e) = sink.clear() {
                                     tracing::warn!(
                                         "Checkpoint clear failed for {}: {}",

@@ -372,7 +372,8 @@ impl ValidatorToolConfig {
             // runs relied on an ambient env var and failed when the shell lacked it.
             validator_module_dir: Some(
                 root.join("../Nexusmill/tools/knowdit_lane")
-                    .to_string_lossy().into_owned(),
+                    .to_string_lossy()
+                    .into_owned(),
             ),
             config_path: None,
             judge_command: None,
@@ -702,8 +703,12 @@ mod tests {
             out["verdict"], "VERIFIED",
             "no judge must never yield VERIFIED"
         );
-        assert!(out["evidence"].to_string().contains("insufficient_judges"),
-                "out={:?} module_dir={:?}", out, cfg.validator_module_dir);
+        assert!(
+            out["evidence"].to_string().contains("insufficient_judges"),
+            "out={:?} module_dir={:?}",
+            out,
+            cfg.validator_module_dir
+        );
         assert!(out["note"].to_string().contains("no judge configured"));
     }
 
@@ -727,7 +732,11 @@ mod tests {
     #[test]
     fn validator_request_carries_three_distinct_judge_commands() {
         let mut cfg = ValidatorToolConfig::from_env_for_test();
-        cfg.judge_families = Some(vec!["family-a".into(), "family-b".into(), "family-c".into()]);
+        cfg.judge_families = Some(vec![
+            "family-a".into(),
+            "family-b".into(),
+            "family-c".into(),
+        ]);
         cfg.judge_commands = vec![
             vec!["python".into(), "judge_a.py".into()],
             vec!["python".into(), "judge_b.py".into()],
@@ -738,7 +747,9 @@ mod tests {
             serde_json::json!({"name": "deposit", "model": "SECRET-EMITTER"}),
             BTreeMap::new(),
         );
-        let cmds = req["judge_commands"].as_array().expect("judge_commands array");
+        let cmds = req["judge_commands"]
+            .as_array()
+            .expect("judge_commands array");
         assert_eq!(cmds.len(), 3, "three family commands must be present");
         assert_eq!(cmds[0][1], "judge_a.py");
         assert_eq!(cmds[1][1], "judge_b.py");
@@ -754,7 +765,8 @@ mod tests {
         // observe the leaked values (caught by the full cargo suite). Use the pure
         // from-list resolver instead; from_env() calls the same resolver.
         let cfg = ValidatorToolConfig::from_lists_for_test(
-            None, None,
+            None,
+            None,
             vec![
                 vec!["python".into(), "judge_a.py".into()],
                 vec!["python".into(), "judge_b.py".into()],
@@ -772,7 +784,11 @@ mod tests {
     #[test]
     fn bridge_resolves_three_distinct_family_callables() {
         let mut cfg = ValidatorToolConfig::from_env_for_test();
-        cfg.judge_families = Some(vec!["family-a".into(), "family-b".into(), "family-c".into()]);
+        cfg.judge_families = Some(vec![
+            "family-a".into(),
+            "family-b".into(),
+            "family-c".into(),
+        ]);
         cfg.judge_commands = vec![
             vec!["python".into(), "judge_a.py".into()],
             vec!["python".into(), "judge_b.py".into()],
@@ -790,26 +806,49 @@ mod tests {
     fn family_commands_alone_are_not_labeled_no_judge() {
         let mut cfg = ValidatorToolConfig::from_env_for_test();
         let fake_judge = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent().unwrap().parent().unwrap()
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
             .join("tools/fake_semantic_judge.py");
         cfg.judge_command = None;
-        cfg.judge_families = Some(vec!["family-a".into(), "family-b".into(), "family-c".into()]);
+        cfg.judge_families = Some(vec![
+            "family-a".into(),
+            "family-b".into(),
+            "family-c".into(),
+        ]);
         cfg.judge_commands = vec![
             vec!["python".into(), fake_judge.to_string_lossy().into()],
             vec!["python".into(), fake_judge.to_string_lossy().into()],
             vec!["python".into(), fake_judge.to_string_lossy().into()],
         ];
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        let out = rt.block_on(validate_semantic_quality_impl(&cfg, ValidateSemanticQualityArgs {
-            name: "deposit".into(), definition: "deposit increases balance".into(),
-            description: "deposit increases balance.".into(), category: "Lending".into(),
-            functions: vec![ValidatorAnchorArg { name: "deposit".into(),
-                contract: "Token".into(), path: "Token.sol".into() }],
-            source: BTreeMap::from([("Token.sol".to_string(),
-                "contract Token { function deposit() public { balance += 1; } }".to_string())]),
-        }));
-        assert!(!out.to_string().contains("no judge configured"),
-                "family judges are real: {:?}", out);
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let out = rt.block_on(validate_semantic_quality_impl(
+            &cfg,
+            ValidateSemanticQualityArgs {
+                name: "deposit".into(),
+                definition: "deposit increases balance".into(),
+                description: "deposit increases balance.".into(),
+                category: "Lending".into(),
+                functions: vec![ValidatorAnchorArg {
+                    name: "deposit".into(),
+                    contract: "Token".into(),
+                    path: "Token.sol".into(),
+                }],
+                source: BTreeMap::from([(
+                    "Token.sol".to_string(),
+                    "contract Token { function deposit() public { balance += 1; } }".to_string(),
+                )]),
+            },
+        ));
+        assert!(
+            !out.to_string().contains("no judge configured"),
+            "family judges are real: {:?}",
+            out
+        );
         assert_eq!(out["judge_evidence"]["judges_supplied"].as_u64(), Some(3));
     }
 
@@ -853,8 +892,11 @@ mod tests {
                 )]),
             },
         ));
-        assert!(out["judge_evidence"]["judges_supplied"].as_u64() == Some(1),
-                "out={:?}", out);
+        assert!(
+            out["judge_evidence"]["judges_supplied"].as_u64() == Some(1),
+            "out={:?}",
+            out
+        );
         assert!(
             out.to_string().contains("ENTAILED"),
             "fake judge must actually be called: {:?}",
