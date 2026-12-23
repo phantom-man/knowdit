@@ -1,0 +1,31 @@
+{
+ "type": "CLEAR",
+ "commit": "6ea06bbb07a34f5618672afbbfa8f9f8f847cbd2",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=428f0c1c1209",
+ "when": "20261223-095121",
+ "files": {
+  "crates/knowdit-kg/src/extract_tools.rs": {
+   "sha": "358f44154783c01036b400e691b2e6353db6c23559dee031dfbc334e4491482e",
+   "model": "@preset/gate-gemini-38-flash",
+   "verdict": "CLEAR",
+   "when": "20261223-095117",
+   "artifact": ".adversary\\reviews\\gate_20261223-095117.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261223-095117.md": "model: @preset/gate-gemini-38-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 1174, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=428f0c1c1209 | files: ['crates/knowdit-kg/src/extract_tools.rs'] | prompt: gate/adversary-review/gemini-25-flash@2 (langfuse) | caller: unknown\r\n\r\nI reviewed the staged changes in `crates/knowdit-kg/src/extract_tools.rs`. Specifically, I examined the newly introduced test helper function `skip_without_validator` and its call sites across the three tests that execute the Python-based semantic validator (`semantic_quality_tool_is_config_driven_and_honest_without_a_judge`, `family_commands_alone_are_not_labeled_no_judge`, and `semantic_quality_tool_uses_configured_judge_adapter`). I verified the boolean logic for path resolution and file existence checks under both `Some` and `None` branches of `cfg.validator_module_dir`, verified that no other test cases invoke the external Python bridge without guarding, and confirmed that the early return behaves safely without leaking test state or hiding unexpected failures. No defects were found.\r\n\r\nVERDICT: CLEAR"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261223-095117.md": {
+   "embedded": "a7be021b2b7a887c84764a5fe4a70985f8c05ace4595c92337333120894f94fd",
+   "disk": "a7be021b2b7a887c84764a5fe4a70985f8c05ace4595c92337333120894f94fd"
+  }
+ },
+ "mac_key_created": "2026-12-23T09:51:21",
+ "chain_prior": "89683261ee14aa856377fd75979a98c0a06747da7f7a8a7ea3a1f0a27cb7fcab",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "dsDsGUg96YP2IFr8nqPxy+0dXnPXfyriiGkrRtcEiLSvVn3+mqe/VJsT/V1Cmm/cvw1zoK+6z/8nEe1NmQOoAw==",
+ "mac": "004a5aeaa013ca2ddce8aa42b492988f22a82d49d8c437427964cc448514f5fb"
+}
