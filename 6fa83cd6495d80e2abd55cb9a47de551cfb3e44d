@@ -1,0 +1,31 @@
+{
+ "type": "CLEAR",
+ "commit": "6fa83cd6495d80e2abd55cb9a47de551cfb3e44d",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=428f0c1c1209",
+ "when": "20261223-095519",
+ "files": {
+  "crates/knowdit-kg/src/extract_tools.rs": {
+   "sha": "bed14fcd04388f1d0df3ecdcec2da264264b9cc13cb41dc852be63735b9b96e1",
+   "model": "@preset/gate-gemini-38-flash",
+   "verdict": "CLEAR",
+   "when": "20261223-095516",
+   "artifact": ".adversary\\reviews\\gate_20261223-095516.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261223-095516.md": "model: @preset/gate-gemini-38-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 459, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=428f0c1c1209 | files: ['crates/knowdit-kg/src/extract_tools.rs'] | prompt: gate/adversary-review/gemini-25-flash@2 (langfuse) | caller: unknown\r\n\r\nI have reviewed the staged changes in crates/knowdit-kg/src/extract_tools.rs across lines 685\u2013689, 827\u2013831, and 886\u2013890. I checked whether the reformatted `eprintln!` macro calls alter test control flow, break formatting syntax, introduce string concatenation or escaping regressions, or swallow early returns in the test suite. The modifications are purely whitespace and newline adjustments breaking single long lines across multiple lines to conform with standard formatting rules. No logic, contracts, or runtime behaviors are modified.\r\n\r\nVERDICT: CLEAR"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261223-095516.md": {
+   "embedded": "41f3cdf576ff30ab48ca620600f4f80add28115f7043010759d3b0550554bbdd",
+   "disk": "41f3cdf576ff30ab48ca620600f4f80add28115f7043010759d3b0550554bbdd"
+  }
+ },
+ "mac_key_created": "2026-12-23T09:51:21",
+ "chain_prior": "004a5aeaa013ca2ddce8aa42b492988f22a82d49d8c437427964cc448514f5fb",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "MN5K7mZsI/rDw+nOpC6nE+W9SusKWD0IU01azTmOdqPIZsf8j6VNI4DoOReBV+SekntzC3eHN32EI4tcqIEsAQ==",
+ "mac": "30daf02370a2c57f24f5cf76136bc0b8b77981f44d82a28af592e86536122b29"
+}
