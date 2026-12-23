@@ -1,0 +1,50 @@
+{
+ "type": "CLEAR",
+ "commit": "b99f1c17a67dee2d5472a98e273edb798e666b8b",
+ "caller": "unknown",
+ "ladder": "ladder=cheap-pair sha=428f0c1c1209",
+ "when": "20261223-131839",
+ "files": {
+  "crates/knowdit-kg/src/extract_tools.rs": {
+   "sha": "82be4fff480bd6857faba40a95d830831ce70b75342183fda85983f222ca8382",
+   "model": "@preset/gate-gemini-38-flash",
+   "verdict": "CLEAR",
+   "when": "20261223-130820",
+   "artifact": ".adversary\\reviews\\gate_20261223-130820.md"
+  },
+  "tools/knowdit_lane/semantic_validator.py": {
+   "sha": "32b37711e2439fe05c50c3fb822e8666fa30cbdcf08ec2e3f6640998cd2d5fb8",
+   "model": "@preset/gate-gemini-38-flash",
+   "verdict": "CLEAR",
+   "when": "20261223-131837",
+   "artifact": ".adversary\\reviews\\gate_20261223-131837.md"
+  },
+  "tools/knowdit_lane/semantic_validator_config.json": {
+   "sha": "b81d5751c5e7881442fd42a95229f0787d3cdb75f0380c3cf5e95f2e5470bd69",
+   "model": "@preset/gate-gemini-38-flash",
+   "verdict": "CLEAR",
+   "when": "20261223-130820",
+   "artifact": ".adversary\\reviews\\gate_20261223-130820.md"
+  }
+ },
+ "artifacts": {
+  ".adversary\\reviews\\gate_20261223-130820.md": "model: @preset/gate-gemini-38-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 17566, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=428f0c1c1209 | files: ['crates/knowdit-kg/src/extract_tools.rs', 'tools/knowdit_lane/semantic_validator.py', 'tools/knowdit_lane/semantic_validator_config.json'] | prompt: gate/adversary-review/gemini-25-flash@2 (langfuse) | caller: unknown\r\n\r\nI have reviewed all staged changes across the following three files:\r\n\r\n1. `crates/knowdit-kg/src/extract_tools.rs`: Verified `from_env_for_test` path resolution logic for `validator_module_dir`. Checked `root` path resolution via `env!(\"CARGO_MANIFEST_DIR\")`, path joining with `tools/knowdit_lane`, existence checking for `semantic_validator.py`, fallback to `../Nexusmill/tools/knowdit_lane`, and type compatibility with `Option<String>`. No broken callers, invalid path operations, or type mismatches were found.\r\n2. `tools/knowdit_lane/semantic_validator.py`: Checked parsing and tokenization (`_tokens`, `distinctive_tokens`), Solidity regex parsing (`_contract_spans`, `_find_function`), anchor resolution (`resolve_source`), claim decomposition (`decompose_claims`), quote binding (`_quote_binding`), ledger aggregation (`claim_ledger`), duplicate quote penalties, inter-rater metrics (`cohens_kappa`, `krippendorff_alpha`), dimension calculations (`dimension_scores`), trap execution (`run_traps`), bias checks (A/B BA swap and temperature-0 test-retest), and verdict gating in `validate`. Zero-division guards, exception handling around injected judges, and fail-closed behaviors were verified.\r\n3. `tools/knowdit_lane/semantic_validator_config.json`: Checked all required configuration sections (`judge`, `consensus`, `dedup`, `calibration`, `denylist`, `required_fields`, `categories`, `dimensions`, `traps`) expected by `load_config`. Checked numeric ranges, threshold definitions, weights, and trap fixtures against validator expectations.\r\n\r\nNo logic defects, broken contracts, or unhandled paths were introduced.\r\n\r\nVERDICT: CLEAR",
+  ".adversary\\reviews\\gate_20261223-131837.md": "model: @preset/gate-gemini-38-flash | provider: anthropic-messages | usage: {'prompt_tokens': 0, 'completion_tokens': 6865, 'cached_tokens': 0, 'cost': 0} | scrubbed: 0 | ladder=cheap-pair sha=428f0c1c1209 | files: ['tools/knowdit_lane/semantic_validator.py'] | prompt: gate/adversary-review/gemini-25-flash@2 (langfuse) | caller: unknown\r\n\r\nI reviewed the changes in `tools/knowdit_lane/semantic_validator.py`. Specifically, I checked `_mask_solidity` for length-preserving masking across line comments, multiline block comments, and quoted string literals with escaped characters to ensure character offsets in regex matches and brace balancing in `_contract_spans` remain aligned with the raw source. I evaluated `consolidate_judges` to ensure aligning per-judge quotes with individual `CONTRADICTED` labels does not cause index errors when quote and label arrays differ in length and correctly prevents majority-voting away verified contradictions. I verified `dimension_scores` for safe handling of malformed judge outputs, anchor count tracking, and fail-closed behavior for dimension D6. Finally, I reviewed `validate` for family diversity checks, ensuring undeclared or insufficient judge families cleanly downgrade verdicts without raising unhandled exceptions. No defects were found.\r\n\r\nVERDICT: CLEAR"
+ },
+ "artifacts_sha256": {
+  ".adversary\\reviews\\gate_20261223-130820.md": {
+   "embedded": "b32c679650437642729154bbf75bfbd662f75ffd0da51d22e4023a2607625202",
+   "disk": "b32c679650437642729154bbf75bfbd662f75ffd0da51d22e4023a2607625202"
+  },
+  ".adversary\\reviews\\gate_20261223-131837.md": {
+   "embedded": "2af62a6f3033b077188b078ce20e6db08e58aabdcda8c6d0eedf15155774bc97",
+   "disk": "2af62a6f3033b077188b078ce20e6db08e58aabdcda8c6d0eedf15155774bc97"
+  }
+ },
+ "mac_key_created": "2026-12-23T13:08:24",
+ "chain_prior": "30daf02370a2c57f24f5cf76136bc0b8b77981f44d82a28af592e86536122b29",
+ "sig_alg": "ed25519",
+ "sig_key_id": "e1d861e41bcdcfec",
+ "sig": "rjUJeyJEALNvqvWD304Qzkum5pF7+07/N9FL4ODzjaNzwAa/DbgJnoDmSgoymdioiydgrjfJkgkok4MqW712AA==",
+ "mac": "fb0f04c9ffa40d49111e7b163a2d7f0adc44a441d3334e5f95f7297c408fbe5c"
+}
